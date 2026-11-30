@@ -1,0 +1,74 @@
+# PostgreSQL 16 - exactly ONE replica with a persistent volume.
+# A database is stateful: it must not be scaled like the stateless backend.
+# strategy: Recreate guarantees the old pod releases the volume before the new one starts.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sutech-postgres
+  namespace: sutech
+  labels:
+    app.kubernetes.io/name: sutech-postgres
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: sutech-notice-board
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: sutech-postgres
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: sutech-postgres
+        app.kubernetes.io/component: database
+        app.kubernetes.io/part-of: sutech-notice-board
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef: { name: sutech-config, key: POSTGRES_DB }
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef: { name: sutech-config, key: POSTGRES_USER }
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: sutech-secrets, key: POSTGRES_PASSWORD }
+            # Sub-directory avoids problems with a non-empty volume root (e.g. lost+found).
+            - name: PGDATA
+              value: /var/lib/postgresql/data/pgdata
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/postgresql/data
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -h 127.0.0.1"]
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["sh", "-c", "pg_isready -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" -h 127.0.0.1"]
+            initialDelaySeconds: 30
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 512Mi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: sutech-postgres-data

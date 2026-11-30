@@ -1,0 +1,102 @@
+# Backend REST API - stateless (JWT auth, no sessions), so it scales horizontally.
+# Starts with 2 replicas; scale with:
+#   kubectl scale deployment sutech-backend -n sutech --replicas=4
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sutech-backend
+  namespace: sutech
+  labels:
+    app.kubernetes.io/name: sutech-backend
+    app.kubernetes.io/component: api
+    app.kubernetes.io/part-of: sutech-notice-board
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0   # never drop below the desired replica count during updates
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: sutech-backend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: sutech-backend
+        app.kubernetes.io/component: api
+        app.kubernetes.io/part-of: sutech-notice-board
+    spec:
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000          # "node" user of the image
+        runAsGroup: 1000
+      containers:
+        - name: backend
+          # Built locally inside Minikube (minikube image build) - no registry.
+          image: sutech-notice-board-backend:1.0.0
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: sutech-config
+          env:
+            - name: DB_NAME
+              valueFrom:
+                configMapKeyRef: { name: sutech-config, key: POSTGRES_DB }
+            - name: DB_USER
+              valueFrom:
+                configMapKeyRef: { name: sutech-config, key: POSTGRES_USER }
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: sutech-secrets, key: POSTGRES_PASSWORD }
+            - name: JWT_SECRET
+              valueFrom:
+                secretKeyRef: { name: sutech-secrets, key: JWT_SECRET }
+            - name: SEED_INSTRUCTOR_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: sutech-secrets, key: SEED_INSTRUCTOR_PASSWORD, optional: true }
+            - name: SEED_STUDENT_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: sutech-secrets, key: SEED_STUDENT_PASSWORD, optional: true }
+          # The API listens only after it has connected to PostgreSQL and
+          # initialised the schema; allow up to ~2.5 minutes for that.
+          startupProbe:
+            httpGet: { path: /api/health, port: http }
+            periodSeconds: 5
+            failureThreshold: 30
+          # Receive traffic only while the database is reachable.
+          readinessProbe:
+            httpGet: { path: /api/health/db, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 2
+          # Restart the container only if the process stops responding for ~100 s
+          # (DB-independent). Deliberately tolerant: a busy or briefly paused node
+          # must not cause restarts - readiness already removes slow pods from traffic.
+          livenessProbe:
+            httpGet: { path: /api/health, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 5
+          lifecycle:
+            # Give kube-proxy time to remove the pod from the Service before the
+            # process starts its graceful shutdown on SIGTERM.
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 96Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

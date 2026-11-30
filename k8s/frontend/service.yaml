@@ -1,0 +1,20 @@
+# Entry point of the application. NodePort makes it reachable through Minikube:
+#   minikube service sutech-frontend -n sutech --url
+apiVersion: v1
+kind: Service
+metadata:
+  name: sutech-frontend
+  namespace: sutech
+  labels:
+    app.kubernetes.io/name: sutech-frontend
+    app.kubernetes.io/component: web
+    app.kubernetes.io/part-of: sutech-notice-board
+spec:
+  type: NodePort
+  selector:
+    app.kubernetes.io/name: sutech-frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      nodePort: 30080

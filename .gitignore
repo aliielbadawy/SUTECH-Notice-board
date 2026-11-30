@@ -155,3 +155,8 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# SUTech: real Kubernetes Secret manifests must never be committed
+# (only k8s/secret.example.yaml with placeholders is tracked)
+k8s/secret.yaml
+k8s/*.secret.yaml

@@ -1,0 +1,19 @@
+# Internal-only (ClusterIP) Service: the database is reachable inside the
+# cluster as "sutech-postgres:5432" and is NOT exposed outside Kubernetes.
+apiVersion: v1
+kind: Service
+metadata:
+  name: sutech-postgres
+  namespace: sutech
+  labels:
+    app.kubernetes.io/name: sutech-postgres
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: sutech-notice-board
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: sutech-postgres
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres
