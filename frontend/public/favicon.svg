@@ -1,0 +1,5 @@
+<!-- Generic application icon (a notice bell). This is NOT the SUTech university logo. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="14" fill="#0a1d38"/>
+  <path d="M24 40h16M27 44a5 5 0 0 0 10 0M20 40c2-2 3-5 3-10a9 9 0 0 1 18 0c0 5 1 8 3 10z" fill="none" stroke="#cfb382" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
