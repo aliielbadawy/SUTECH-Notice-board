@@ -20,29 +20,36 @@ const AuthContext = createContext(null);
 const EXPIRED_NOTICE = 'Your session has expired. Please sign in again.';
 const MAX_TIMEOUT_MS = 2 ** 31 - 1;
 
+/*
+ * endReason records why the last session ended:
+ *   'expired' - token expired / rejected: after re-login the user is returned
+ *               to the page they were on.
+ *   'logout'  - explicit sign-out: the next sign-in starts at that user's own
+ *               dashboard (never on the previous user's page).
+ */
 function initialAuthState() {
   const token = tokenStorage.get();
-  if (!token) return { status: 'anonymous', user: null, expired: false };
+  if (!token) return { status: 'anonymous', user: null, endReason: null };
   if (isTokenExpired(token)) {
     tokenStorage.clear();
-    return { status: 'anonymous', user: null, expired: true };
+    return { status: 'anonymous', user: null, endReason: 'expired' };
   }
-  return { status: 'loading', user: null, expired: false };
+  return { status: 'loading', user: null, endReason: null };
 }
 
 export function AuthProvider({ children }) {
   const [auth, setAuth] = useState(initialAuthState);
-  const [notice, setNotice] = useState(() => (auth.expired ? EXPIRED_NOTICE : null));
+  const [notice, setNotice] = useState(() => (auth.endReason === 'expired' ? EXPIRED_NOTICE : null));
 
-  const endSession = useCallback((message = null) => {
+  const endSession = useCallback((reason, message = null) => {
     tokenStorage.clear();
-    setAuth({ status: 'anonymous', user: null, expired: false });
+    setAuth({ status: 'anonymous', user: null, endReason: reason });
     setNotice(message);
   }, []);
 
   // Any 401 on an authenticated request ends the session.
   useEffect(() => {
-    setUnauthorizedHandler(() => endSession(EXPIRED_NOTICE));
+    setUnauthorizedHandler(() => endSession('expired', EXPIRED_NOTICE));
     return () => setUnauthorizedHandler(null);
   }, [endSession]);
 
@@ -51,10 +58,10 @@ export function AuthProvider({ children }) {
     if (auth.status !== 'loading') return undefined;
     const controller = new AbortController();
     fetchCurrentUser(controller.signal)
-      .then((user) => setAuth({ status: 'authenticated', user, expired: false }))
+      .then((user) => setAuth({ status: 'authenticated', user, endReason: null }))
       .catch((err) => {
         if (err.name === 'AbortError' || err.status === 401) return; // 401 handled globally
-        setAuth({ status: 'anonymous', user: null, expired: false });
+        setAuth({ status: 'anonymous', user: null, endReason: null });
         setNotice(err.status === 0 ? err.message : 'We could not restore your session. Please sign in again.');
       });
     return () => controller.abort();
@@ -67,17 +74,17 @@ export function AuthProvider({ children }) {
     if (expiry === null) return undefined;
     const remaining = expiry - Date.now();
     if (remaining <= 0) {
-      endSession(EXPIRED_NOTICE);
+      endSession('expired', EXPIRED_NOTICE);
       return undefined;
     }
-    const timer = setTimeout(() => endSession(EXPIRED_NOTICE), Math.min(remaining, MAX_TIMEOUT_MS));
+    const timer = setTimeout(() => endSession('expired', EXPIRED_NOTICE), Math.min(remaining, MAX_TIMEOUT_MS));
     return () => clearTimeout(timer);
   }, [auth.status, endSession]);
 
   // Signing out in another tab signs out this tab too.
   useEffect(() => {
     const onStorage = (event) => {
-      if (event.key === tokenStorage.key && !event.newValue) endSession(null);
+      if (event.key === tokenStorage.key && !event.newValue) endSession('logout');
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
@@ -87,11 +94,11 @@ export function AuthProvider({ children }) {
     const { token, user } = await loginRequest(email, password);
     tokenStorage.set(token);
     setNotice(null);
-    setAuth({ status: 'authenticated', user, expired: false });
+    setAuth({ status: 'authenticated', user, endReason: null });
     return user;
   }, []);
 
-  const logout = useCallback(() => endSession(null), [endSession]);
+  const logout = useCallback(() => endSession('logout'), [endSession]);
   const clearNotice = useCallback(() => setNotice(null), []);
 
   const value = useMemo(
@@ -99,12 +106,13 @@ export function AuthProvider({ children }) {
       status: auth.status,
       user: auth.user,
       isAuthenticated: auth.status === 'authenticated',
+      endReason: auth.endReason,
       notice,
       login,
       logout,
       clearNotice,
     }),
-    [auth.status, auth.user, notice, login, logout, clearNotice],
+    [auth.status, auth.user, auth.endReason, notice, login, logout, clearNotice],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

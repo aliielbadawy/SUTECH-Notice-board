@@ -1,0 +1,10 @@
+# OPTIONAL - local development / debugging only.
+# Publishes PostgreSQL on 127.0.0.1 (this computer only, never the network):
+#
+#   docker compose -f docker-compose.yml -f docker-compose.db-port.yml up -d
+#
+# Do NOT use this file for a shared or production-like deployment.
+services:
+  db:
+    ports:
+      - "127.0.0.1:${DB_HOST_PORT:-5432}:5432"

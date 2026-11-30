@@ -28,7 +28,7 @@ export default function Sidebar({ id, open, isMobile, onClose }) {
 
   const handleLogout = () => {
     logout();
-    navigate('/login', { replace: true });
+    navigate('/login', { replace: true, state: null });
   };
 
   return (

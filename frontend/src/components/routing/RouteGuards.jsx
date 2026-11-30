@@ -16,11 +16,16 @@ import { homePathFor, isPathAllowedForRole } from '../../utils/roles';
 import { FullPageLoader } from '../ui/States';
 
 export function ProtectedRoute({ children }) {
-  const { status } = useAuth();
+  const { status, endReason } = useAuth();
   const location = useLocation();
 
   if (status === 'loading') return <FullPageLoader label="Restoring your session…" />;
-  if (status !== 'authenticated') return <Navigate to="/login" replace state={{ from: location }} />;
+  if (status !== 'authenticated') {
+    // Remember the page only for expired sessions / direct visits - never after an
+    // explicit sign-out, so the next user starts on their own dashboard.
+    const state = endReason === 'logout' ? undefined : { from: location };
+    return <Navigate to="/login" replace state={state} />;
+  }
   return children;
 }
 
