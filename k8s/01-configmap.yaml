@@ -1,0 +1,40 @@
+# Non-secret configuration shared by the backend, frontend and PostgreSQL.
+# Secrets (passwords, JWT secret) are in the "sutech-secrets" Secret - see secret.example.yaml.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sutech-config
+  namespace: sutech
+  labels:
+    app.kubernetes.io/part-of: sutech-notice-board
+data:
+  # PostgreSQL (used by the postgres container and by the backend)
+  POSTGRES_DB: sutech_notice_board
+  POSTGRES_USER: sutech_app
+
+  # Backend -> PostgreSQL via the Kubernetes Service name (cluster DNS).
+  # In the hybrid model this Service points at the VM instead - the backend is unchanged.
+  DB_HOST: sutech-postgres
+  DB_PORT: "5432"
+  # Wait up to 40 x 3 s = 120 s for PostgreSQL on a cold start (volume provisioning +
+  # first-time initdb can take minutes on a small Minikube node). Kept below the
+  # backend startupProbe budget (30 x 5 s = 150 s).
+  DB_CONNECT_RETRIES: "40"
+  DB_CONNECT_RETRY_DELAY_MS: "3000"
+
+  # Backend runtime
+  NODE_ENV: production
+  PORT: "3000"
+  JWT_EXPIRES_IN: 8h
+  TRUST_PROXY: "1"
+
+  # Demo accounts for the course demonstration (passwords come from the Secret).
+  # Set to "false" for anything that is not a demo environment.
+  SEED_DEMO_DATA: "true"
+  SEED_INSTRUCTOR_EMAIL: demo.instructor@example.com
+  SEED_STUDENT_EMAIL: demo.student@example.com
+
+  # Frontend Nginx -> backend Service. Nginx's runtime resolver does not use the
+  # pod's DNS search domains, so the fully-qualified Service name is required.
+  BACKEND_HOST: sutech-backend.sutech.svc.cluster.local
+  BACKEND_PORT: "3000"

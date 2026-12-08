@@ -1,0 +1,18 @@
+# Persistent storage for PostgreSQL. Uses the cluster's default StorageClass
+# (Minikube: "standard", hostPath provisioner). The data outlives pods.
+# NEVER delete this PVC (or the namespace) unless you intend to erase all data.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: sutech-postgres-data
+  namespace: sutech
+  labels:
+    app.kubernetes.io/name: sutech-postgres
+    app.kubernetes.io/component: database
+    app.kubernetes.io/part-of: sutech-notice-board
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi

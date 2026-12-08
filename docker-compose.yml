@@ -1,0 +1,106 @@
+# =============================================================================
+# SUTech Course Notice Board - Docker deployment (CET322, deployment model 2)
+#
+#   cp .env.example .env      # then fill in the secrets
+#   docker compose up -d --build
+#   open http://localhost:${FRONTEND_PORT:-8080}
+#
+# Three separate containers:
+#   frontend  Nginx: serves the React build, proxies /api -> backend   (published port)
+#   backend   Node.js/Express REST API                                  (internal only)
+#   db        PostgreSQL 16 with a persistent named volume              (internal only)
+#
+# Networks:
+#   frontend-net  frontend <-> backend
+#   backend-net   backend  <-> db      (internal: no outside access at all)
+# =============================================================================
+
+name: sutech-notice-board
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-sutech_notice_board}
+      POSTGRES_USER: ${POSTGRES_USER:-sutech_app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    networks:
+      - backend-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    # No "ports:" - PostgreSQL is NOT reachable from the host or the network.
+    # For local debugging only, see docker-compose.db-port.yml.
+
+  backend:
+    build:
+      context: ./backend
+    image: sutech-notice-board-backend:latest
+    restart: unless-stopped
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: ${POSTGRES_DB:-sutech_notice_board}
+      DB_USER: ${POSTGRES_USER:-sutech_app}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-8h}
+      TRUST_PROXY: "1"
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
+      SEED_INSTRUCTOR_EMAIL: ${SEED_INSTRUCTOR_EMAIL:-demo.instructor@example.com}
+      SEED_INSTRUCTOR_PASSWORD: ${SEED_INSTRUCTOR_PASSWORD:-}
+      SEED_STUDENT_EMAIL: ${SEED_STUDENT_EMAIL:-demo.student@example.com}
+      SEED_STUDENT_PASSWORD: ${SEED_STUDENT_PASSWORD:-}
+    networks:
+      - backend-net
+      - frontend-net
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health/db').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    stop_grace_period: 15s
+    # No "ports:" - the API is only reachable through the frontend's /api proxy.
+
+  frontend:
+    build:
+      context: ./frontend
+    image: sutech-notice-board-frontend:latest
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      BACKEND_HOST: backend
+      BACKEND_PORT: "3000"
+    ports:
+      - "${FRONTEND_PORT:-8080}:8080"
+    networks:
+      - frontend-net
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  db-data:
+
+networks:
+  frontend-net:
+  backend-net:
+    internal: true

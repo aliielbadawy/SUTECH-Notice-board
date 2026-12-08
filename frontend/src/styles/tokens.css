@@ -1,0 +1,84 @@
+/* =============================================================================
+   Design tokens - SUTech visual identity
+   Deep navy (primary) · white / warm neutrals (surfaces) · muted gold (accent)
+   ========================================================================== */
+:root {
+  /* Navy */
+  --navy-950: #061427;
+  --navy-900: #0a1d38;
+  --navy-800: #102a4c;
+  --navy-700: #1a3a63;
+  --navy-600: #284d7d;
+  --navy-200: #c9d5e5;
+  --navy-100: #e5ebf3;
+  --navy-50: #f1f4f9;
+
+  /* Gold */
+  --gold-700: #7f6230;
+  --gold-600: #9e7d43;
+  --gold-500: #b8975a;
+  --gold-400: #cfb382;
+  --gold-200: #ead9b6;
+  --gold-100: #f5eddc;
+  --gold-50: #fbf7ef;
+
+  /* Surfaces & text */
+  --bg: #f6f5f1;
+  --surface: #ffffff;
+  --surface-muted: #faf9f6;
+  --border: #e6e3da;
+  --border-strong: #d4d0c4;
+  --text: #0e1b2d;
+  --text-body: #24324a;
+  --text-muted: #556172;
+  --text-subtle: #7b8494;
+
+  /* Semantic */
+  --urgent-700: #a31b12;
+  --urgent-500: #d23b2f;
+  --urgent-bg: #fdf2f1;
+  --urgent-border: #f6cfcb;
+  --important-700: #8f5606;
+  --important-500: #d08a1a;
+  --important-bg: #fff7e8;
+  --important-border: #f3d9a8;
+  --normal-700: #475467;
+  --normal-bg: #f1f3f6;
+  --normal-border: #dde2e9;
+  --success-700: #0a6b44;
+  --success-bg: #ebf8f1;
+  --success-border: #bfe5d1;
+  --draft-700: #5b5f6a;
+  --draft-bg: #f1f0ec;
+  --draft-border: #dcd9d0;
+
+  /* Typography */
+  --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-serif: 'Source Serif 4 Variable', 'Source Serif Pro', Georgia, 'Times New Roman', serif;
+
+  /* Shape & depth */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
+  --radius-full: 999px;
+  --shadow-xs: 0 1px 2px rgba(10, 29, 56, 0.05);
+  --shadow-sm: 0 1px 3px rgba(10, 29, 56, 0.08), 0 1px 2px rgba(10, 29, 56, 0.04);
+  --shadow: 0 10px 24px -12px rgba(10, 29, 56, 0.18), 0 2px 6px -2px rgba(10, 29, 56, 0.06);
+  --shadow-lg: 0 28px 56px -20px rgba(6, 20, 39, 0.35);
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur: 180ms;
+
+  /* Layout */
+  --sidebar-width: 272px;
+  --topbar-height: 64px;
+  --content-max: 1200px;
+
+  --focus-ring: 0 0 0 3px rgba(184, 151, 90, 0.45);
+  --input-focus-ring: 0 0 0 3px rgba(40, 77, 125, 0.15);
+
+  color-scheme: light;
+}

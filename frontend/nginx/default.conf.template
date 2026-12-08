@@ -1,0 +1,81 @@
+# =============================================================================
+# SUTech Course Notice Board - Nginx site configuration (template)
+#
+# Rendered at container start by the official Nginx entrypoint (envsubst):
+#   ${BACKEND_HOST}          backend host name   (Compose: "backend")
+#   ${BACKEND_PORT}          backend port        (3000)
+#   ${NGINX_LOCAL_RESOLVERS} DNS server(s) from /etc/resolv.conf
+# Nginx's own variables ($host, $uri, ...) are left untouched.
+# =============================================================================
+
+server {
+    listen 8080;
+    server_name _;
+
+    root /usr/share/nginx/html;
+    index index.html;
+    server_tokens off;
+
+    # Resolve the backend name at request time (handles container restarts and
+    # IP changes). Using a variable in proxy_pass also lets Nginx start even
+    # if the backend is temporarily unavailable (requests then get 502).
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+    set $backend_upstream http://${BACKEND_HOST}:${BACKEND_PORT};
+
+    include /etc/nginx/snippets/security-headers.conf;
+
+    gzip on;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_vary on;
+    gzip_types text/plain text/css application/javascript application/json image/svg+xml;
+
+    # ---- Health check of the web tier itself (used by Docker / Kubernetes) ----
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # ---- REST API reverse proxy: /api/... -> http://BACKEND_HOST:BACKEND_PORT/api/... ----
+    location /api/ {
+        proxy_pass $backend_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-Host $host;
+
+        proxy_connect_timeout 5s;
+        proxy_send_timeout 30s;
+        proxy_read_timeout 30s;
+        client_max_body_size 1m;   # backend accepts JSON bodies up to 100 kB
+    }
+
+    # ---- Fingerprinted build assets (e.g. index-AbC123xy.js): cache for a year ----
+    location ~* "^/assets/.+-[A-Za-z0-9_-]{8}\.(js|css|woff2?)$" {
+        try_files $uri =404;
+        access_log off;
+        expires 1y;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        include /etc/nginx/snippets/security-headers.conf;
+    }
+
+    # ---- Other static files (e.g. /assets/sutech-logo.png): real 404 if missing ----
+    location /assets/ {
+        try_files $uri =404;
+    }
+
+    # ---- index.html must always be revalidated so new deployments are picked up ----
+    location = /index.html {
+        add_header Cache-Control "no-cache";
+        include /etc/nginx/snippets/security-headers.conf;
+    }
+
+    # ---- Single-page application: unknown paths fall back to index.html ----
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

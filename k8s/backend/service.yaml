@@ -1,0 +1,19 @@
+# Internal Service that load-balances across all ready backend pods.
+# Reached by the frontend Nginx as sutech-backend.sutech.svc.cluster.local:3000.
+apiVersion: v1
+kind: Service
+metadata:
+  name: sutech-backend
+  namespace: sutech
+  labels:
+    app.kubernetes.io/name: sutech-backend
+    app.kubernetes.io/component: api
+    app.kubernetes.io/part-of: sutech-notice-board
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: sutech-backend
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http

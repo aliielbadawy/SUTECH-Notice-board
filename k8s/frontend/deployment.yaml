@@ -1,0 +1,72 @@
+# Frontend: Nginx serving the React build and proxying /api to the backend Service.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sutech-frontend
+  namespace: sutech
+  labels:
+    app.kubernetes.io/name: sutech-frontend
+    app.kubernetes.io/component: web
+    app.kubernetes.io/part-of: sutech-notice-board
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: sutech-frontend
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: sutech-frontend
+        app.kubernetes.io/component: web
+        app.kubernetes.io/part-of: sutech-notice-board
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 101           # "nginx" user of nginx-unprivileged
+        runAsGroup: 101
+      containers:
+        - name: frontend
+          # Built locally inside Minikube (minikube image build) - no registry.
+          image: sutech-notice-board-frontend:1.0.0
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: BACKEND_HOST
+              valueFrom:
+                configMapKeyRef: { name: sutech-config, key: BACKEND_HOST }
+            - name: BACKEND_PORT
+              valueFrom:
+                configMapKeyRef: { name: sutech-config, key: BACKEND_PORT }
+          readinessProbe:
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 2
+          # Tolerant liveness (~100 s) so a briefly paused node does not restart Nginx.
+          livenessProbe:
+            httpGet: { path: /healthz, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 5
+          lifecycle:
+            preStop:
+              exec:
+                command: ["sleep", "5"]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              cpu: 250m
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]

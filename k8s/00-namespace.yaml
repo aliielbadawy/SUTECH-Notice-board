@@ -1,0 +1,7 @@
+# SUTech Course Notice Board - all resources live in the "sutech" namespace.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sutech
+  labels:
+    app.kubernetes.io/part-of: sutech-notice-board
